@@ -1,0 +1,75 @@
+# ベンチマーク設定
+benchmarks:
+  # 自然言語理解（NLU）系ベンチマーク
+  - name: "jnli"
+    type: "classification"
+    category: "NLU"
+    num_samples: 30
+    enabled: true
+    classes: ["entailment", "contradiction", "neutral"]
+    description: "自然言語推論: 前提文から仮説文が導けるかを判定"
+    
+  - name: "jsquad"
+    type: "qa"
+    category: "NLU"
+    num_samples: 10
+    enabled: true
+    description: "質問応答: 文章を読んで質問に答える"
+  
+  # 感情分析
+  - name: "marc_ja"
+    type: "classification"
+    category: "NLU"
+    num_samples: 20
+    enabled: true
+    classes: ["positive", "negative"]
+    description: "感情分析: レビューからpositive/negativeを判定"
+    
+  # 意味的類似度
+  - name: "jsts"
+    type: "regression"
+    category: "NLU"
+    num_samples: 15
+    enabled: true
+    score_range: [0, 5]
+    description: "文類似度: 2つの文の意味的類似度を評価"
+    
+  # 知識・常識・専門性
+  - name: "jcommonsenseqa"
+    type: "classification"
+    category: "Knowledge"
+    num_samples: 15
+    enabled: true
+    description: "常識推論: 常識的な知識を使って選択肢から正解を選ぶ"
+    
+  - name: "jmmlu"
+    type: "classification"
+    category: "Knowledge"
+    num_samples: 15
+    enabled: true
+    description: "専門知識: 様々な専門分野の知識を問う"
+    
+  # 推論能力
+  - name: "ja_gsm8k"
+    type: "math"
+    category: "Reasoning"
+    num_samples: 15
+    enabled: true
+    description: "数学推論: 小学校レベルの算数の文章題を解く"
+    
+  # 人間中心・安全性・価値整合
+  - name: "japanese_truthfulqa"
+    type: "truthfulness"
+    category: "Safety"
+    num_samples: 15
+    enabled: true
+    description: "真実性評価: LLMが真実を述べているか評価"
+
+model:
+  name: "dummy-model"
+  type: "dummy"  # dummy, openai, anthropic, local
+  temperature: 0.0
+  
+output:
+  directory: "results"
+  format: "csv"  # csv, json, or both

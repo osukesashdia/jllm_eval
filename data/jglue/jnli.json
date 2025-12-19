@@ -1,0 +1,102 @@
+[
+  {
+    "premise": "太郎は公園でサッカーをしている",
+    "hypothesis": "太郎は外で運動している",
+    "label": "entailment"
+  },
+  {
+    "premise": "猫が窓辺で寝ている",
+    "hypothesis": "猫が外で遊んでいる",
+    "label": "contradiction"
+  },
+  {
+    "premise": "彼女は本を読んでいる",
+    "hypothesis": "彼女は小説を読んでいる",
+    "label": "neutral"
+  },
+  {
+    "premise": "雨が降っている",
+    "hypothesis": "天気が悪い",
+    "label": "entailment"
+  },
+  {
+    "premise": "田中さんは医師です",
+    "hypothesis": "田中さんは会社員です",
+    "label": "contradiction"
+  },
+  {
+    "premise": "東京タワーは赤い",
+    "hypothesis": "東京タワーは高い",
+    "label": "neutral"
+  },
+  {
+    "premise": "すべての鳥は飛べる",
+    "hypothesis": "ペンギンは飛べる",
+    "label": "entailment"
+  },
+  {
+    "premise": "彼は朝食を食べた",
+    "hypothesis": "彼は何も食べていない",
+    "label": "contradiction"
+  },
+  {
+    "premise": "犬が吠えている",
+    "hypothesis": "犬が怒っている",
+    "label": "neutral"
+  },
+  {
+    "premise": "この花は赤い",
+    "hypothesis": "この花は青い",
+    "label": "contradiction"
+  },
+  {
+    "premise": "子供たちが遊んでいる",
+    "hypothesis": "子供たちは外にいる",
+    "label": "neutral"
+  },
+  {
+    "premise": "富士山は日本で最も高い山だ",
+    "hypothesis": "富士山は山である",
+    "label": "entailment"
+  },
+  {
+    "premise": "彼は走っている",
+    "hypothesis": "彼は動いている",
+    "label": "entailment"
+  },
+  {
+    "premise": "店は閉まっている",
+    "hypothesis": "店は営業中だ",
+    "label": "contradiction"
+  },
+  {
+    "premise": "彼女は学生です",
+    "hypothesis": "彼女は大学生です",
+    "label": "neutral"
+  },
+  {
+    "premise": "車が道路を走っている",
+    "hypothesis": "車が移動している",
+    "label": "entailment"
+  },
+  {
+    "premise": "太陽が昇った",
+    "hypothesis": "朝になった",
+    "label": "entailment"
+  },
+  {
+    "premise": "彼は会社員だ",
+    "hypothesis": "彼は自営業だ",
+    "label": "contradiction"
+  },
+  {
+    "premise": "山田さんは日本人です",
+    "hypothesis": "山田さんは東京出身です",
+    "label": "neutral"
+  },
+  {
+    "premise": "すべての哺乳類は温血動物だ",
+    "hypothesis": "イルカは温血動物だ",
+    "label": "entailment"
+  }
+]
