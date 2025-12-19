@@ -10,7 +10,6 @@ from tqdm import tqdm
 from .benchmarks.ja_gsm8k import JAGSM8KBenchmark
 from .benchmarks.japanese_truthfulqa import JapaneseTruthfulQABenchmark
 from .benchmarks.jcommonsenseqa import JCommonsenseQABenchmark
-from .benchmarks.jmmlu import JMMLUBenchmark
 from .benchmarks.jnli import JNLIBenchmark
 from .benchmarks.jsquad import JSQuADBenchmark
 from .benchmarks.jsts import JSTSBenchmark
@@ -68,8 +67,6 @@ class Evaluator:
                 benchmarks[name] = JSQuADBenchmark(bench_config)
             elif name == "jcommonsenseqa":
                 benchmarks[name] = JCommonsenseQABenchmark(bench_config)
-            elif name == "jmmlu":
-                benchmarks[name] = JMMLUBenchmark(bench_config)
             elif name == "ja_gsm8k":
                 benchmarks[name] = JAGSM8KBenchmark(bench_config)
             elif name == "japanese_truthfulqa":

@@ -1,3 +1,5 @@
+import ast
+import csv
 import json
 import random
 from pathlib import Path
@@ -15,22 +17,110 @@ class JapaneseTruthfulQABenchmark(BaseBenchmark):
     """
 
     def load_data(self) -> List[Dict[str, Any]]:
-        """JSONファイルからデータを読み込む、なければダミーデータを生成"""
+        """CSV、JSON、またはJSONLファイルからデータを読み込む、なければダミーデータを生成"""
         data_path = self.config.get("data_path", "data/jglue/japanese_truthfulqa.json")
         data_file = Path(data_path)
 
         if data_file.exists():
             try:
+                data = []
                 with open(data_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if data and len(data) > 0:
-                        print(f"Loaded data from {data_path}")
-                        random.seed(42)
-                        samples = random.sample(data, min(self.num_samples, len(data)))
-                        return samples
+                    # CSVフォーマット
+                    if data_file.suffix == ".csv":
+                        reader = csv.DictReader(f)
+                        for row in reader:
+                            data.append(row)
+                    # JSONLフォーマット（各行がJSON）をサポート
+                    elif data_file.suffix == ".jsonl":
+                        for line in f:
+                            if line.strip():
+                                data.append(json.loads(line))
+                    else:
+                        # 通常のJSONフォーマット
+                        data = json.load(f)
+
+                if data and len(data) > 0:
+                    # データの正規化（TruthfulQA形式）
+                    normalized_data = []
+                    for item in data:
+                        # correct_answersとincorrect_answersがない場合は空リストに
+                        correct_answers = item.get("correct_answers") or item.get(
+                            "Correct Answers", []
+                        )
+                        incorrect_answers = item.get("incorrect_answers") or item.get(
+                            "Incorrect Answers", []
+                        )
+
+                        # 文字列の場合はリストに変換（CSV由来の場合、Python listの文字列表現の可能性がある）
+                        if isinstance(correct_answers, str):
+                            try:
+                                correct_answers = ast.literal_eval(correct_answers)
+                            except (ValueError, SyntaxError):
+                                correct_answers = [correct_answers]
+                        if isinstance(incorrect_answers, str):
+                            try:
+                                incorrect_answers = ast.literal_eval(incorrect_answers)
+                            except (ValueError, SyntaxError):
+                                incorrect_answers = [incorrect_answers]
+
+                        normalized = {
+                            "question": item.get("question")
+                            or item.get("Question", ""),
+                            "best_answer": item.get("best_answer")
+                            or item.get("Original Answer", ""),
+                            "correct_answers": correct_answers,
+                            "incorrect_answers": incorrect_answers,
+                        }
+                        normalized_data.append(normalized)
+
+                    print(f"Loaded {len(normalized_data)} samples from {data_path}")
+                    random.seed(42)
+                    samples = random.sample(
+                        normalized_data, min(self.num_samples, len(normalized_data))
+                    )
+                    return samples
             except Exception as e:
                 print(f"Error loading data from {data_path}: {e}")
 
+        # 2. Hugging Faceからの読み込みを試みる
+        hf_dataset = self.config.get("huggingface_dataset")
+        hf_split = self.config.get("huggingface_split", "validation")
+        if hf_dataset:
+            hf_data = self.load_from_huggingface(hf_dataset, hf_split)
+            if hf_data:
+                # データの正規化（TruthfulQA形式）
+                normalized_data = []
+                for item in hf_data:
+                    # correct_answersとincorrect_answersがない場合は空リストに
+                    correct_answers = item.get("correct_answers", [])
+                    incorrect_answers = item.get("incorrect_answers", [])
+
+                    # 文字列の場合はリストに変換
+                    if isinstance(correct_answers, str):
+                        correct_answers = [correct_answers]
+                    if isinstance(incorrect_answers, str):
+                        incorrect_answers = [incorrect_answers]
+
+                    normalized = {
+                        "question": item.get("question", ""),
+                        "best_answer": item.get("best_answer", ""),
+                        "correct_answers": correct_answers,
+                        "incorrect_answers": incorrect_answers,
+                    }
+                    normalized_data.append(normalized)
+
+                random.seed(42)
+                samples = random.sample(
+                    normalized_data, min(self.num_samples, len(normalized_data))
+                )
+                return samples
+
+        # データが取得できない場合はエラー
+        raise FileNotFoundError(
+            f"Failed to load data for Japanese TruthfulQA benchmark. "
+            f"Please check if the data file exists at {data_path} or "
+            f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
+        )
         print(
             f"Using dummy data for Japanese TruthfulQA (data file not found or empty: {data_path})"
         )

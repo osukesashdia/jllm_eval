@@ -15,26 +15,84 @@ class JSTSBenchmark(BaseBenchmark):
     """
 
     def load_data(self) -> List[Dict[str, Any]]:
-        """JSONファイルからデータを読み込む、なければダミーデータを生成"""
+        """JSONまたはJSONLファイルからデータを読み込む、なければダミーデータを生成"""
         # データファイルパスを取得
         data_path = self.config.get("data_path", "data/jglue/jsts.json")
         data_file = Path(data_path)
 
-        # JSONファイルが存在し、データがある場合はそれを使用
+        # JSONまたはJSONLファイルが存在し、データがある場合はそれを使用
         if data_file.exists():
             try:
+                data = []
                 with open(data_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if data and len(data) > 0:
-                        print(f"Loaded data from {data_path}")
-                        random.seed(42)
-                        samples = random.sample(data, min(self.num_samples, len(data)))
-                        return samples
+                    # JSONLフォーマット（各行がJSON）をサポート
+                    if data_file.suffix == ".jsonl":
+                        for line in f:
+                            if line.strip():
+                                data.append(json.loads(line))
+                    else:
+                        # 通常のJSONフォーマット
+                        data = json.load(f)
+
+                if data and len(data) > 0:
+                    # データの正規化（labelを必ずfloatに変換）
+                    normalized_data = []
+                    for item in data:
+                        try:
+                            label_value = float(item.get("label", 0.0))
+                        except (ValueError, TypeError):
+                            label_value = 0.0
+
+                        normalized = {
+                            "sentence1": item.get("sentence1", ""),
+                            "sentence2": item.get("sentence2", ""),
+                            "label": label_value,
+                        }
+                        normalized_data.append(normalized)
+
+                    print(f"Loaded {len(normalized_data)} samples from {data_path}")
+                    random.seed(42)
+                    samples = random.sample(
+                        normalized_data, min(self.num_samples, len(normalized_data))
+                    )
+                    return samples
             except Exception as e:
                 print(f"Error loading data from {data_path}: {e}")
 
-        # データファイルがない場合はダミーデータを使用
-        print(f"Using dummy data for JSTS (data file not found or empty: {data_path})")
+        # 2. Hugging Faceからの読み込みを試みる
+        hf_dataset = self.config.get("huggingface_dataset")
+        hf_split = self.config.get("huggingface_split", "validation")
+        hf_subset = self.config.get("huggingface_subset")
+        if hf_dataset:
+            hf_data = self.load_from_huggingface(hf_dataset, hf_split, hf_subset)
+            if hf_data:
+                # データの正規化（labelを必ずfloatに変換）
+                normalized_data = []
+                for item in hf_data:
+                    try:
+                        label_value = float(item.get("label", 0.0))
+                    except (ValueError, TypeError):
+                        label_value = 0.0
+
+                    normalized = {
+                        "sentence1": item.get("sentence1", ""),
+                        "sentence2": item.get("sentence2", ""),
+                        "label": label_value,
+                    }
+                    normalized_data.append(normalized)
+
+                random.seed(42)
+                samples = random.sample(
+                    normalized_data, min(self.num_samples, len(normalized_data))
+                )
+                return samples
+
+        # データが取得できない場合はエラー
+        raise FileNotFoundError(
+            f"Failed to load data for JSTS benchmark. "
+            f"Please check if the data file exists at {data_path} or "
+            f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
+        )
         dummy_pairs = [
             {
                 "sentence1": "猫が魚を食べている",

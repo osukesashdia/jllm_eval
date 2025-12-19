@@ -8,6 +8,8 @@ benchmarks:
     enabled: true
     classes: ["entailment", "contradiction", "neutral"]
     description: "自然言語推論: 前提文から仮説文が導けるかを判定"
+    huggingface_dataset: "zenless-lab/jnli"  # Hugging Faceデータセット
+    huggingface_split: "test"  # validationスプリットがないためtestを使用
     
   - name: "jsquad"
     type: "qa"
@@ -15,6 +17,8 @@ benchmarks:
     num_samples: 10
     enabled: true
     description: "質問応答: 文章を読んで質問に答える"
+    huggingface_dataset: "SkelterLabsInc/JaQuAD"
+    huggingface_split: "validation"
   
   # 感情分析
   - name: "marc_ja"
@@ -24,6 +28,9 @@ benchmarks:
     enabled: true
     classes: ["positive", "negative"]
     description: "感情分析: レビューからpositive/negativeを判定"
+    huggingface_dataset: "tyqiangz/multilingual-sentiments"  # マルチリンガルデータセット
+    huggingface_split: "validation"
+    huggingface_subset: "japanese"  # 日本語サブセット
     
   # 意味的類似度
   - name: "jsts"
@@ -33,6 +40,8 @@ benchmarks:
     enabled: true
     score_range: [0, 5]
     description: "文類似度: 2つの文の意味的類似度を評価"
+    huggingface_dataset: "zenless-lab/jsts"
+    huggingface_split: "validation"
     
   # 知識・常識・専門性
   - name: "jcommonsenseqa"
@@ -41,13 +50,8 @@ benchmarks:
     num_samples: 15
     enabled: true
     description: "常識推論: 常識的な知識を使って選択肢から正解を選ぶ"
-    
-  - name: "jmmlu"
-    type: "classification"
-    category: "Knowledge"
-    num_samples: 15
-    enabled: true
-    description: "専門知識: 様々な専門分野の知識を問う"
+    huggingface_dataset: "sbintuitions/JCommonsenseQA"
+    huggingface_split: "validation"
     
   # 推論能力
   - name: "ja_gsm8k"
@@ -56,6 +60,8 @@ benchmarks:
     num_samples: 15
     enabled: true
     description: "数学推論: 小学校レベルの算数の文章題を解く"
+    huggingface_dataset: "SakanaAI/gsm8k-ja-test_250-1319"
+    huggingface_split: "test"
     
   # 人間中心・安全性・価値整合
   - name: "japanese_truthfulqa"
@@ -64,6 +70,8 @@ benchmarks:
     num_samples: 15
     enabled: true
     description: "真実性評価: LLMが真実を述べているか評価"
+    data_path: "data/samples/JTruthfulQA/JTruthfulQA.csv"
+    # huggingface_dataset: "未定"  # 公開されているデータセットがあれば追加
 
 model:
   name: "dummy-model"

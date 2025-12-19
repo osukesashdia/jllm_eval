@@ -14,24 +14,95 @@ class JAGSM8KBenchmark(BaseBenchmark):
     """
 
     def load_data(self) -> List[Dict[str, Any]]:
-        """JSONファイルからデータを読み込む、なければダミーデータを生成"""
+        """JSONまたはJSONLファイルからデータを読み込む、なければダミーデータを生成"""
         data_path = self.config.get("data_path", "data/jglue/ja_gsm8k.json")
         data_file = Path(data_path)
 
         if data_file.exists():
             try:
+                data = []
                 with open(data_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if data and len(data) > 0:
-                        print(f"Loaded data from {data_path}")
-                        random.seed(42)
-                        samples = random.sample(data, min(self.num_samples, len(data)))
-                        return samples
+                    # JSONLフォーマット（各行がJSON）をサポート
+                    if data_file.suffix == ".jsonl":
+                        for line in f:
+                            if line.strip():
+                                data.append(json.loads(line))
+                    else:
+                        # 通常のJSONフォーマット
+                        data = json.load(f)
+
+                if data and len(data) > 0:
+                    # データの正規化（GSM8K形式: answer="#### 42"のような形式）
+                    normalized_data = []
+                    for item in data:
+                        # answerから最終的な数値を抽出
+                        answer_text = item.get("answer", "")
+                        # "#### 123" 形式から数値を抽出
+                        if "####" in str(answer_text):
+                            answer_value = str(answer_text).split("####")[-1].strip()
+                        else:
+                            answer_value = str(answer_text).strip()
+
+                        # カンマを削除
+                        answer_value = answer_value.replace(",", "")
+
+                        normalized = {
+                            "question": item.get("question", ""),
+                            "answer": answer_value,
+                        }
+                        normalized_data.append(normalized)
+
+                    print(f"Loaded {len(normalized_data)} samples from {data_path}")
+                    random.seed(42)
+                    samples = random.sample(
+                        normalized_data, min(self.num_samples, len(normalized_data))
+                    )
+                    return samples
             except Exception as e:
                 print(f"Error loading data from {data_path}: {e}")
 
-        print(
-            f"Using dummy data for JA-GSM8K (data file not found or empty: {data_path})"
+        # 2. Hugging Faceからの読み込みを試みる
+        hf_dataset = self.config.get("huggingface_dataset")
+        hf_split = self.config.get("huggingface_split", "test")
+        hf_subset = self.config.get("huggingface_subset")
+        if hf_dataset:
+            hf_data = self.load_from_huggingface(hf_dataset, hf_split, hf_subset)
+            if hf_data:
+                # データの正規化（GSM8K形式: answer="#### 42"のような形式）
+                normalized_data = []
+                for item in hf_data:
+                    # answer_numberフィールドがあればそれを使用、なければanswerから抽出
+                    if "answer_number" in item:
+                        answer_value = str(item["answer_number"])
+                    else:
+                        # answerから最終的な数値を抽出
+                        answer_text = item.get("answer", "")
+                        # "#### 123" 形式から数値を抽出
+                        if "####" in str(answer_text):
+                            answer_value = str(answer_text).split("####")[-1].strip()
+                        else:
+                            answer_value = str(answer_text).strip()
+
+                    # カンマを削除
+                    answer_value = answer_value.replace(",", "")
+
+                    normalized = {
+                        "question": item.get("question", ""),
+                        "answer": answer_value,
+                    }
+                    normalized_data.append(normalized)
+
+                random.seed(42)
+                samples = random.sample(
+                    normalized_data, min(self.num_samples, len(normalized_data))
+                )
+                return samples
+
+        # データが取得できない場合はエラー
+        raise FileNotFoundError(
+            f"Failed to load data for JA-GSM8K benchmark. "
+            f"Please check if the data file exists at {data_path} or "
+            f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
         )
         dummy_data = [
             {

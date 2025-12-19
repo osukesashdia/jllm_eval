@@ -32,45 +32,45 @@ class MARCJaBenchmark(BaseBenchmark):
             except Exception as e:
                 print(f"Error loading data from {data_path}: {e}")
 
-        # データファイルがない場合はダミーデータを使用
-        print(
-            f"Using dummy data for MARC-ja (data file not found or empty: {data_path})"
-        )
-        dummy_reviews = [
-            {
-                "text": "この商品は本当に素晴らしいです。買ってよかった！",
-                "label": "positive",
-            },
-            {"text": "最悪の商品でした。お金の無駄です。", "label": "negative"},
-            {"text": "期待以上の品質で大満足しています。", "label": "positive"},
-            {"text": "壊れやすくて使い物になりません。", "label": "negative"},
-            {"text": "値段の割には良い商品だと思います。", "label": "positive"},
-            {"text": "説明と全く違う商品が届きました。", "label": "negative"},
-            {
-                "text": "家族全員で気に入っています。リピート確定です。",
-                "label": "positive",
-            },
-            {"text": "品質が悪すぎて返品しました。", "label": "negative"},
-            {"text": "デザインも機能も完璧です。おすすめ！", "label": "positive"},
-            {"text": "すぐに故障してしまい困っています。", "label": "negative"},
-            {"text": "コストパフォーマンスが最高です。", "label": "positive"},
-            {"text": "写真と実物が全然違いました。", "label": "negative"},
-            {"text": "想像以上に良い商品でした。", "label": "positive"},
-            {"text": "二度と買いたくないです。", "label": "negative"},
-            {"text": "使いやすくて毎日愛用しています。", "label": "positive"},
-            {"text": "梱包が雑で商品に傷がついていました。", "label": "negative"},
-            {"text": "友人にもすすめたい良い商品です。", "label": "positive"},
-            {"text": "サポートの対応も最悪でした。", "label": "negative"},
-            {"text": "長く使えそうで満足しています。", "label": "positive"},
-            {"text": "期待外れで残念でした。", "label": "negative"},
-        ]
+        # 2. Hugging Faceからの読み込みを試みる
+        hf_dataset = self.config.get("huggingface_dataset")
+        hf_split = self.config.get("huggingface_split", "validation")
+        hf_subset = self.config.get("huggingface_subset")
+        if hf_dataset:
+            hf_data = self.load_from_huggingface(hf_dataset, hf_split, hf_subset)
+            if hf_data:
+                # ラベルマッピング（数値から文字列へ、または適切な変換）
+                # multilingual-sentiments データセットは label フィールドに 0/1 を持つ可能性がある
+                label_map = {0: "negative", 1: "positive"}
 
-        # num_samplesに合わせてサンプリング
-        random.seed(42)
-        samples = random.sample(
-            dummy_reviews, min(self.num_samples, len(dummy_reviews))
+                # データの正規化
+                normalized_data = []
+                for item in hf_data:
+                    raw_label = item.get("label", "positive")
+                    # 数値ラベルを文字列に変換
+                    if isinstance(raw_label, int):
+                        label = label_map.get(raw_label, "positive")
+                    else:
+                        label = raw_label
+
+                    normalized = {
+                        "text": item.get("text", item.get("review_text", "")),
+                        "label": label,
+                    }
+                    normalized_data.append(normalized)
+
+                random.seed(42)
+                samples = random.sample(
+                    normalized_data, min(self.num_samples, len(normalized_data))
+                )
+                return samples
+
+        # データが取得できない場合はエラー
+        raise FileNotFoundError(
+            f"Failed to load data for MARC-ja benchmark. "
+            f"Please check if the data file exists at {data_path} or "
+            f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
         )
-        return samples
 
     def create_prompt(self, sample: Dict[str, Any]) -> str:
         """プロンプトを生成"""

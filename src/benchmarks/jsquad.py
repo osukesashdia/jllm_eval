@@ -13,81 +13,117 @@ class JSQuADBenchmark(BaseBenchmark):
     """
 
     def load_data(self) -> List[Dict[str, Any]]:
-        """JSONファイルからデータを読み込む、なければダミーデータを生成"""
+        """JSONまたはJSONLファイル、またはHugging Faceからデータを読み込む、なければダミーデータを生成"""
+        # 1. ローカルファイルからの読み込みを試みる
         data_path = self.config.get("data_path", "data/jglue/jsquad.json")
         data_file = Path(data_path)
 
         if data_file.exists():
             try:
+                data = []
                 with open(data_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if data and len(data) > 0:
-                        print(f"Loaded data from {data_path}")
-                        random.seed(42)
-                        samples = random.sample(data, min(self.num_samples, len(data)))
-                        return samples
+                    # JSONLフォーマット（各行がJSON）をサポート
+                    if data_file.suffix == ".jsonl":
+                        for line in f:
+                            if line.strip():
+                                data.append(json.loads(line))
+                    else:
+                        # 通常のJSONフォーマット
+                        loaded = json.load(f)
+                        # SQuAD形式（data.data[].paragraphs[].qas[]）の場合
+                        if isinstance(loaded, dict) and "data" in loaded:
+                            for article in loaded["data"]:
+                                for paragraph in article.get("paragraphs", []):
+                                    context = paragraph.get("context", "")
+                                    for qa in paragraph.get("qas", []):
+                                        answers = qa.get("answers", [])
+                                        answer_text = (
+                                            answers[0]["text"] if answers else ""
+                                        )
+                                        data.append(
+                                            {
+                                                "context": context,
+                                                "question": qa.get("question", ""),
+                                                "answer": answer_text,
+                                                "id": qa.get("id", ""),
+                                            }
+                                        )
+                        else:
+                            data = loaded if isinstance(loaded, list) else [loaded]
+
+                if data and len(data) > 0:
+                    # データの正規化
+                    normalized_data = []
+                    for item in data:
+                        # answersがリスト形式の場合に対応
+                        answer = item.get("answer", "")
+                        if isinstance(answer, list) and answer:
+                            answer = (
+                                answer[0]
+                                if isinstance(answer[0], str)
+                                else answer[0].get("text", "")
+                            )
+                        elif isinstance(answer, dict):
+                            answer = answer.get("text", "")
+
+                        normalized = {
+                            "context": item.get("context", ""),
+                            "question": item.get("question", ""),
+                            "answer": answer,
+                        }
+                        normalized_data.append(normalized)
+
+                    print(f"Loaded {len(normalized_data)} samples from {data_path}")
+                    random.seed(42)
+                    samples = random.sample(
+                        normalized_data, min(self.num_samples, len(normalized_data))
+                    )
+                    return samples
             except Exception as e:
                 print(f"Error loading data from {data_path}: {e}")
 
-        print(
-            f"Using dummy data for JSQuAD (data file not found or empty: {data_path})"
-        )
-        dummy_data = [
-            {
-                "context": "東京タワーは、東京都港区芝公園に立つ総合電波塔である。高さは333メートルで、完成当時は世界で最も高い自立鉄塔だった。1958年に完成し、東京のシンボルとなっている。",
-                "question": "東京タワーの高さは何メートルですか？",
-                "answer": "333メートル",
-            },
-            {
-                "context": "富士山は日本最高峰の標高3776.12メートルの活火山である。山梨県と静岡県に跨る火山で、日本の象徴として古くから親しまれている。2013年には世界文化遺産に登録された。",
-                "question": "富士山の標高は何メートルですか？",
-                "answer": "3776.12メートル",
-            },
-            {
-                "context": "桜は日本を代表する花で、春になると全国各地で開花する。開花時期は地域によって異なり、沖縄では1月下旬から、北海道では5月上旬に見頃を迎える。",
-                "question": "北海道で桜の見頃はいつですか？",
-                "answer": "5月上旬",
-            },
-            {
-                "context": "新幹線は日本の高速鉄道システムである。1964年に東海道新幹線が開業し、東京-大阪間を約3時間で結んだ。現在では最高速度320km/hで運行されている路線もある。",
-                "question": "東海道新幹線はいつ開業しましたか？",
-                "answer": "1964年",
-            },
-            {
-                "context": "夏目漱石は明治時代の小説家で、代表作に『吾輩は猫である』『坊っちゃん』『こころ』などがある。1916年に49歳で亡くなるまで、数多くの名作を残した。",
-                "question": "夏目漱石の代表作を一つ挙げてください。",
-                "answer": "吾輩は猫である",
-            },
-            {
-                "context": "寿司は日本を代表する料理の一つで、酢飯の上に魚介類などを乗せたものである。江戸時代に江戸（現在の東京）で誕生し、ファストフードとして人気を博した。",
-                "question": "寿司はどこで誕生しましたか？",
-                "answer": "江戸",
-            },
-            {
-                "context": "日本の首都は東京で、人口は約1400万人である。23区と多摩地域、島嶼部から構成されている。政治、経済、文化の中心地として機能している。",
-                "question": "東京の人口は約何人ですか？",
-                "answer": "約1400万人",
-            },
-            {
-                "context": "相撲は日本の国技とされる格闘技である。土俵と呼ばれる円形の場所で、力士が相手を倒すか土俵の外に出すことで勝敗が決まる。年に6回、本場所と呼ばれる公式大会が開催される。",
-                "question": "相撲の本場所は年に何回開催されますか？",
-                "answer": "6回",
-            },
-            {
-                "context": "お茶は日本文化において重要な位置を占めている。茶道は室町時代に確立され、千利休によって完成された。現在でも多くの人々が茶道を学んでいる。",
-                "question": "茶道を完成させたのは誰ですか？",
-                "answer": "千利休",
-            },
-            {
-                "context": "日本の国旗は白地に赤い円を配したデザインで、日章旗または日の丸と呼ばれる。赤い円は太陽を表しており、シンプルながら印象的なデザインである。",
-                "question": "日本の国旗の赤い円は何を表していますか？",
-                "answer": "太陽",
-            },
-        ]
+        # 2. Hugging Faceからの読み込みを試みる
+        hf_dataset = self.config.get("huggingface_dataset")
+        hf_split = self.config.get("huggingface_split", "validation")
+        hf_subset = self.config.get("huggingface_subset")
+        if hf_dataset:
+            hf_data = self.load_from_huggingface(hf_dataset, hf_split, hf_subset)
+            if hf_data:
+                # データの正規化
+                normalized_data = []
+                for item in hf_data:
+                    # answersがリスト形式の場合に対応
+                    answer = item.get("answer", item.get("answers", ""))
+                    if isinstance(answer, list) and answer:
+                        # リストの中身もチェック
+                        if isinstance(answer[0], dict):
+                            answer = answer[0].get("text", "")
+                        else:
+                            answer = str(answer[0])
+                    elif isinstance(answer, dict):
+                        answer = answer.get("text", "")
+                    else:
+                        answer = str(answer) if answer else ""
 
-        random.seed(42)
-        samples = random.sample(dummy_data, min(self.num_samples, len(dummy_data)))
-        return samples
+                    normalized = {
+                        "context": item.get("context", ""),
+                        "question": item.get("question", ""),
+                        "answer": answer,
+                    }
+                    normalized_data.append(normalized)
+
+                random.seed(42)
+                samples = random.sample(
+                    normalized_data, min(self.num_samples, len(normalized_data))
+                )
+                return samples
+
+        # データが取得できない場合はエラー
+        raise FileNotFoundError(
+            f"Failed to load data for JSQuAD benchmark. "
+            f"Please check if the data file exists at {data_path} or "
+            f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
+        )
 
     def create_prompt(self, sample: Dict[str, Any]) -> str:
         """プロンプトを生成"""
@@ -161,4 +197,13 @@ class JSQuADBenchmark(BaseBenchmark):
 
     def get_label(self, sample: Dict[str, Any]) -> str:
         """サンプルから正解ラベルを取得"""
-        return sample["answer"]
+        answer = sample["answer"]
+        # リスト形式の場合は最初の要素を取得
+        if isinstance(answer, list) and answer:
+            if isinstance(answer[0], dict):
+                return answer[0].get("text", "")
+            else:
+                return str(answer[0])
+        elif isinstance(answer, dict):
+            return answer.get("text", "")
+        return str(answer) if answer else ""
