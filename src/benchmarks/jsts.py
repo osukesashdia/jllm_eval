@@ -93,55 +93,6 @@ class JSTSBenchmark(BaseBenchmark):
             f"Please check if the data file exists at {data_path} or "
             f"if the Hugging Face dataset '{self.config.get('huggingface_dataset')}' is accessible."
         )
-        dummy_pairs = [
-            {
-                "sentence1": "猫が魚を食べている",
-                "sentence2": "ネコが魚を食べている",
-                "label": 5.0,
-            },
-            {
-                "sentence1": "男性が走っている",
-                "sentence2": "女性が歩いている",
-                "label": 1.5,
-            },
-            {
-                "sentence1": "東京は日本の首都です",
-                "sentence2": "東京は日本の首都である",
-                "label": 5.0,
-            },
-            {
-                "sentence1": "犬が公園で遊んでいる",
-                "sentence2": "猫が家で寝ている",
-                "label": 1.0,
-            },
-            {
-                "sentence1": "雨が降っています",
-                "sentence2": "天気が悪いです",
-                "label": 3.5,
-            },
-            {"sentence1": "彼は医者です", "sentence2": "彼女は教師です", "label": 1.0},
-            {
-                "sentence1": "富士山は美しい",
-                "sentence2": "富士山はきれいだ",
-                "label": 4.5,
-            },
-            {"sentence1": "本を読む", "sentence2": "読書をする", "label": 4.8},
-            {"sentence1": "車を運転する", "sentence2": "自転車に乗る", "label": 2.0},
-            {"sentence1": "春になった", "sentence2": "桜が咲いた", "label": 3.0},
-            {"sentence1": "コーヒーを飲む", "sentence2": "紅茶を飲む", "label": 3.5},
-            {
-                "sentence1": "昨日映画を見た",
-                "sentence2": "昨日映画館に行った",
-                "label": 4.0,
-            },
-            {"sentence1": "暑い夏の日", "sentence2": "寒い冬の夜", "label": 0.5},
-            {"sentence1": "勉強する", "sentence2": "学習する", "label": 5.0},
-            {"sentence1": "サッカーをする", "sentence2": "野球をする", "label": 2.5},
-        ]
-
-        random.seed(42)
-        samples = random.sample(dummy_pairs, min(self.num_samples, len(dummy_pairs)))
-        return samples
 
     def create_prompt(self, sample: Dict[str, Any]) -> str:
         """プロンプトを生成"""

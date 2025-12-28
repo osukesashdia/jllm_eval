@@ -147,51 +147,83 @@ class JSQuADBenchmark(BaseBenchmark):
         return response.strip().split("\n")[0].strip()
 
     def evaluate(self, predictions: List[str], labels: List[str]) -> Dict[str, float]:
-        """評価指標を計算"""
+        """評価指標を計算（SQuAD v2.0の公式評価スクリプトに基づく）"""
         exact_matches = 0
         f1_scores = []
 
         for pred, label in zip(predictions, labels):
-            # Exact Match
+            # Exact Match（正規化後の完全一致）
             if self._normalize_answer(pred) == self._normalize_answer(label):
                 exact_matches += 1
 
-            # F1スコア（文字ベース）
+            # F1スコア（トークンベース - SQuAD公式と同じ）
             f1 = self._compute_f1(pred, label)
             f1_scores.append(f1)
 
-        exact_match = exact_matches / len(predictions)
-        f1_avg = sum(f1_scores) / len(f1_scores)
+        exact_match = exact_matches / len(predictions) if len(predictions) > 0 else 0.0
+        f1_avg = sum(f1_scores) / len(f1_scores) if len(f1_scores) > 0 else 0.0
 
         return {"exact_match": exact_match, "f1_score": f1_avg}
 
     def _normalize_answer(self, text: str) -> str:
-        """回答を正規化"""
+        """回答を正規化（SQuAD v2.0の公式実装に基づく）"""
         import re
+        import string
 
-        # 空白を削除
-        text = re.sub(r"\s+", "", text)
-        # 句読点を削除
-        text = re.sub(r"[、。，．,.]", "", text)
-        # 小文字化
-        text = text.lower()
-        return text
+        def remove_articles(text):
+            # 日本語には冠詞がないので、英語の冠詞のみ削除
+            regex = re.compile(r"\b(a|an|the)\b", re.UNICODE)
+            return re.sub(regex, " ", text)
+
+        def white_space_fix(text):
+            return " ".join(text.split())
+
+        def remove_punc(text):
+            # 句読点を削除
+            exclude = set(string.punctuation)
+            # 日本語の句読点も追加
+            exclude.update(["、", "。", "，", "．"])
+            return "".join(ch for ch in text if ch not in exclude)
+
+        def lower(text):
+            return text.lower()
+
+        return white_space_fix(remove_articles(remove_punc(lower(text))))
+
+    def _get_tokens(self, text: str) -> List[str]:
+        """テキストをトークンに分割（日本語対応）"""
+        if not text:
+            return []
+        normalized = self._normalize_answer(text)
+
+        # 日本語の場合は文字単位、英語の場合はスペース分割
+        # スペースで分割できる場合はスペース分割（英語）
+        if " " in normalized:
+            return normalized.split()
+        # それ以外は文字単位（日本語）
+        else:
+            return list(normalized)
 
     def _compute_f1(self, prediction: str, ground_truth: str) -> float:
-        """文字ベースのF1スコアを計算"""
-        pred_chars = set(self._normalize_answer(prediction))
-        truth_chars = set(self._normalize_answer(ground_truth))
+        """トークンベースのF1スコアを計算（SQuAD v2.0の公式実装）"""
+        import collections
 
-        if len(pred_chars) == 0 or len(truth_chars) == 0:
+        gold_toks = self._get_tokens(ground_truth)
+        pred_toks = self._get_tokens(prediction)
+
+        common = collections.Counter(gold_toks) & collections.Counter(pred_toks)
+        num_same = sum(common.values())
+
+        if len(gold_toks) == 0 or len(pred_toks) == 0:
+            # どちらかが空の場合、一致すればF1=1、そうでなければF1=0
+            return int(gold_toks == pred_toks)
+
+        if num_same == 0:
             return 0.0
 
-        common = pred_chars & truth_chars
-        if len(common) == 0:
-            return 0.0
-
-        precision = len(common) / len(pred_chars)
-        recall = len(common) / len(truth_chars)
-        f1 = 2 * (precision * recall) / (precision + recall)
+        precision = 1.0 * num_same / len(pred_toks)
+        recall = 1.0 * num_same / len(gold_toks)
+        f1 = (2 * precision * recall) / (precision + recall)
 
         return f1
 
